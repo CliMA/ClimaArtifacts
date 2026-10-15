@@ -1,0 +1,6 @@
+numpy
+pandas
+xarray
+netCDF4
+zarr
+dask

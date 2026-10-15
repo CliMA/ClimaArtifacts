@@ -44,6 +44,7 @@ artifacts.
 - [Monthly total solar irradiance from 1850 to 2299](https://github.com/CliMA/ClimaArtifacts/tree/main/cmip_monthly_tsi)
 - [Pre-computed orographic gravity wave drag tensors (h_elem=6,8,12,16)](https://github.com/CliMA/ClimaArtifacts/tree/main/ogw_computed_drag)
 - [WeatherQuest initial conditions](https://github.com/CliMA/ClimaArtifacts/tree/main/wxquest_initial_condition)
+- [ERA5, GPCP and WeatherBench2 verification data for 2020-01-01 forecasts (1 degree, not yet uploaded)](https://github.com/CliMA/ClimaArtifacts/tree/main/era5_weatherbench_20200101_1deg)
 - [PyCLES reference data](https://github.com/CliMA/ClimaArtifacts/tree/main/pycles_scm_les_data)
 
 ### Land
