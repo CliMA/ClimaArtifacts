@@ -7,7 +7,7 @@ This folder builds the reference data for a WeatherBench-style check of a
 - ERA5 pressure-level snapshots at 00Z
 - ERA5 daily means of surface and top-of-atmosphere fields
 - GPCP and IMERG daily precipitation
-- RMSE of the HRES and GraphCast forecasts from WeatherBench2 (WB2), to use as reference scores
+- RMSE and bias of the HRES and GraphCast forecasts from WeatherBench2 (WB2), to use as reference scores
 
 All gridded files are on a regular 1 degree grid and follow ClimaAtmos
 diagnostic names, units and sign conventions, so model output can be compared
@@ -160,10 +160,11 @@ Check over 60S to 60N, 10-day mean: IMERG 3.05 mm/day, GPCP 3.05 mm/day.
 The daily band means agree within 0.15 mm/day, and the spatial correlation with
 GPCP is 0.91.
 
-### `wb2_reference_rmse.csv` (55 kB, 1280 rows)
+### `wb2_reference_rmse.csv` (68 kB, 1280 rows)
 
-The columns are `model,var,level_hpa,region,lead_day,rmse,units`. Lines that
-start with `#` are metadata.
+The columns are `model,var,level_hpa,region,lead_day,rmse,units,bias`. Lines
+that start with `#` are metadata. `bias` (forecast minus ERA5, same units as
+`rmse`) is the last column, so readers of the first seven columns are unaffected.
 
 - **Models:** `hres` and `graphcast`, both initialised 2020-01-01 00Z.
 - **Leads:** 1 to 10 days, verified at 00Z.
@@ -172,7 +173,7 @@ start with `#` are metadata.
   - `zg` (m), `ta` (K), `husv` (kg/kg), `ua` and `va` (m/s) at 250, 500 and 850 hPa.
   - `pr`: the 24 h accumulation ending at the lead time, in mm/day, with an
     empty `level_hpa`.
-- **Weighting:** RMSE is weighted by cos(lat).
+- **Weighting:** RMSE and bias are weighted by cos(lat).
 - **Regions:** `global`, `tropics` (20S to 20N), `nh_extratropics` (20N to
   90N) and `sh_extratropics` (90S to 20S). The latitude bands include their
   boundaries.

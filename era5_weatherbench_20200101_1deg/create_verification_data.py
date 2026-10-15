@@ -10,7 +10,7 @@ Reads raw ERA5 from the NCAR RDA archive (d633000), GPCP v3.2 daily
   era5_sfc_daily_1deg.nc    ERA5 daily means of surface / TOA fields
   gpcp_daily_1deg.nc        GPCP v3.2 daily precipitation
   imerg_daily_1deg.nc       IMERG V07B Final daily precipitation
-  wb2_reference_rmse.csv    RMSE of HRES and GraphCast vs WB2 ERA5
+  wb2_reference_rmse.csv    RMSE and bias of HRES and GraphCast vs WB2 ERA5
 
 Usage:
   python create_verification_data.py {pl,sfc,gpcp,imerg,wb2,check,all} [--outdir DIR]
@@ -453,7 +453,7 @@ def build_imerg(outdir):
 
 
 # ---------------------------------------------------------------------------
-# 4. WB2 reference RMSE (HRES, GraphCast vs WB2 ERA5 at 1.5 degree)
+# 4. WB2 reference RMSE and bias (HRES, GraphCast vs WB2 ERA5 at 1.5 degree)
 # ---------------------------------------------------------------------------
 WB2_VARS = {  # output name -> (WB2 name, scale, units, is_3d)
     "zg": ("geopotential", 1.0 / G0, "m", True),
@@ -495,14 +495,21 @@ def build_wb2(outdir):
                         f, o = f.sel(level=lev), o.sel(level=lev)
                     f = f.transpose("longitude", "latitude").values.astype(np.float64) * scale
                     o = o.transpose("longitude", "latitude").values.astype(np.float64) * scale
-                    d2 = (f - o) ** 2
+                    d = f - o
                     for region, (lo, hi) in REGIONS.items():
                         sel = (lat >= lo) & (lat <= hi)
-                        dd, ww = d2[:, sel], w2d[:, sel]
+                        dd, ww = d[:, sel], w2d[:, sel]
                         m = np.isfinite(dd)
-                        rmse = float(np.sqrt((ww[m] * dd[m]).sum() / ww[m].sum())) if m.any() else np.nan
+                        if m.any():
+                            sw = ww[m].sum()
+                            rmse = float(np.sqrt((ww[m] * dd[m] ** 2).sum() / sw))
+                            bias = float((ww[m] * dd[m]).sum() / sw)
+                        else:
+                            rmse = bias = np.nan
+                        # `bias` is the last column so readers of the original columns are unaffected
                         rows.append(dict(model=model, var=name, level_hpa=lev if lev else "",
-                                         region=region, lead_day=lead, rmse=rmse, units=units))
+                                         region=region, lead_day=lead, rmse=rmse, units=units,
+                                         bias=bias))
         fc.close()
     df = pd.DataFrame(rows)
     path = Path(outdir) / "wb2_reference_rmse.csv"
@@ -511,8 +518,8 @@ def build_wb2(outdir):
     with open(path, "w") as fh:
         for k in ("source", "history", "created_by"):
             fh.write(f"# {k}: {a[k]}\n")
-        fh.write("# init 2020-01-01T00Z; truth = WB2 ERA5 at 1.5 deg; cos(lat)-weighted RMSE; "
-                 "regions inclusive lat bands: tropics [-20,20], nh_extratropics [20,90], "
+        fh.write("# init 2020-01-01T00Z; truth = WB2 ERA5 at 1.5 deg; cos(lat)-weighted RMSE and "
+                 "bias (forecast - ERA5); regions inclusive lat bands: tropics [-20,20], nh_extratropics [20,90], "
                  "sh_extratropics [-90,-20]; pr = 24 h accumulation ending at the lead time (mm/day)\n")
         df.to_csv(fh, index=False, float_format="%.6g")
     print(f"wrote {path} ({len(df)} rows)", flush=True)
