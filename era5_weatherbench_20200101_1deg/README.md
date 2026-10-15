@@ -1,4 +1,4 @@
-# ERA5 / GPCP / WeatherBench2 verification data for 2020-01-01 (1 degree)
+# ERA5 / GPCP / IMERG / WeatherBench2 verification data for 2020-01-01 (1 degree)
 
 This folder builds the reference data for a WeatherBench-style check of a
 10-day coupled ClimaCoupler/ClimaAtmos forecast that starts at
@@ -6,7 +6,7 @@ This folder builds the reference data for a WeatherBench-style check of a
 
 - ERA5 pressure-level snapshots at 00Z
 - ERA5 daily means of surface and top-of-atmosphere fields
-- GPCP daily precipitation
+- GPCP and IMERG daily precipitation
 - RMSE of the HRES and GraphCast forecasts from WeatherBench2 (WB2), to use as reference scores
 
 All gridded files are on a regular 1 degree grid and follow ClimaAtmos
@@ -32,8 +32,9 @@ conda activate npl-2026a   # any env with numpy, pandas, xarray, netCDF4, zarr, 
 python create_verification_data.py all --outdir <output directory>
 ```
 
-Each step can also run on its own: `pl`, `sfc`, `gpcp`, `wb2`, `check`.
-`check` prints global means, NaN counts and time stamps. On Derecho the
+Each step can also run on its own: `pl`, `sfc`, `gpcp`, `imerg`, `wb2`, `check`.
+`check` prints global means, NaN counts and time stamps (and the 60S-60N
+mean for `pr`). On Derecho the
 steps were run as separate jobs on the `develop` queue (2 cores, 40 to
 80 GB memory, under 1 hour each), for example:
 
@@ -61,6 +62,7 @@ input locations with the environment variables `RDA_ROOT` (default
 | ERA5 single-level analysis | NCAR RDA ds633.0, `d633000/e5.oper.an.sfc` (`sp tcc tclw tciw tcwv skt cape`) |
 | ERA5 mean rates and fluxes | NCAR RDA ds633.0, `d633000/e5.oper.fc.sfc.meanflux` (06Z and 18Z forecasts, forecast hours 1 to 12) |
 | GPCP | GPCP v3.2 daily, 0.5 degree (`GPCPDAY_L3_YYYYMMDD_V3.2.nc4`), NCAR RDA d728009, `gpcp_v3.2_daily/2020/` |
+| IMERG | GPM IMERG V07B Final daily, 0.1 degree (`3B-DAY.MS.MRG.3IMERG.YYYYMMDD-S000000-E235959.V07B.nc4`, variable `precipitation`), NCAR RDA d734000, `gpm_3imergdf_v07/2020/01/` |
 | WB2 forecasts and truth | WeatherBench2 1.5 degree zarr subsets (from `gs://weatherbench2/datasets/{hres,graphcast,era5}` at 240x121 with poles): `hres/20200101_00Z.zarr`, `graphcast/20200101_00Z.zarr`, `era5/20200101_00Z_valid_times.zarr` under `/glade/campaign/univ/ucit0011/cchristo/wxquest_data/weatherbench2/1p5deg` |
 
 ## Output dataset
@@ -138,6 +140,26 @@ This file holds `pr` (mm/day), GPCP v3.2 daily precipitation for 2020-01-01
 to 2020-01-10. It is regridded conservatively from 0.5 degree to 1 degree,
 and each time is stamped at the start of its UTC day.
 
+### `imerg_daily_1deg.nc` (1.7 MB)
+
+This file holds `pr` (mm/day), IMERG V07B Final daily precipitation for
+2020-01-01 to 2020-01-10, in the same layout as `gpcp_daily_1deg.nc`. It is
+regridded conservatively from 0.1 degree to 1 degree (the source is ordered
+`(time, lon, lat)` with `lon` -180 to 180; it is reordered and wrapped to the
+grid above). Each time is stamped at the start of its UTC day.
+
+Coverage: the V07 daily product spans 90S to 90N. A small number of
+0.1 degree cells at high latitudes are missing (about 0.2% poleward of 60
+degrees). They are skipped when averaging, so the 1 degree file has no NaN.
+A 1 degree cell would be NaN only if all its 0.1 degree cells were missing.
+Poleward of about 60 degrees, over snow and ice, IMERG estimates are much less
+reliable: there IMERG is about half of GPCP (60N to 90N: 0.91 vs 1.74 mm/day;
+90S to 60S: 0.77 vs 1.02 mm/day). Score against IMERG over 60S to 60N.
+
+Check over 60S to 60N, 10-day mean: IMERG 3.05 mm/day, GPCP 3.05 mm/day.
+The daily band means agree within 0.15 mm/day, and the spatial correlation with
+GPCP is 0.91.
+
 ### `wb2_reference_rmse.csv` (55 kB, 1280 rows)
 
 The columns are `model,var,level_hpa,region,lead_day,rmse,units`. Lines that
@@ -164,5 +186,7 @@ as a statistically robust benchmark.
   ERA5 data from the NCAR RDA (ds633.0), DOI: 10.5065/BH6N-5N20
 - Huffman, G.J., Behrangi, A., Bolvin, D.T., Nelkin, E.J. (2022): GPCP Version 3.2
   Daily Precipitation Data Set. NASA GES DISC, DOI: 10.5067/MEASURES/GPCP/DATA305
+- Huffman, G.J. et al. (2023): GPM IMERG Final Precipitation L3 1 day 0.1 degree x
+  0.1 degree V07. NASA GES DISC, DOI: 10.5067/GPM/IMERGDF/DAY/07
 - Rasp, S. et al. (2024): WeatherBench 2: A benchmark for the next generation of
   data-driven global weather models. JAMES 16, e2023MS004019.

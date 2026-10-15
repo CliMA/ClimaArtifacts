@@ -4,15 +4,16 @@ Build the verification data for a 10-day WeatherBench-style forecast that
 starts 2020-01-01 00Z, on a regular 1 degree grid.
 
 Reads raw ERA5 from the NCAR RDA archive (d633000), GPCP v3.2 daily
-(d728009) and local WeatherBench2 (WB2) 1.5 degree zarr stores, and writes
+(d728009), IMERG V07 Final daily (d734000) and local WeatherBench2 (WB2) 1.5 degree zarr stores, and writes
 
   era5_pl_00z_1deg.nc       ERA5 00Z pressure-level snapshots (+ surface pressure)
   era5_sfc_daily_1deg.nc    ERA5 daily means of surface / TOA fields
   gpcp_daily_1deg.nc        GPCP v3.2 daily precipitation
+  imerg_daily_1deg.nc       IMERG V07B Final daily precipitation
   wb2_reference_rmse.csv    RMSE of HRES and GraphCast vs WB2 ERA5
 
 Usage:
-  python create_verification_data.py {pl,sfc,gpcp,wb2,check,all} [--outdir DIR]
+  python create_verification_data.py {pl,sfc,gpcp,imerg,wb2,check,all} [--outdir DIR]
 
 See README.md for the full specification.
 """
@@ -34,6 +35,7 @@ SCRIPT = Path(__file__).resolve()
 RDA = Path(os.environ.get("RDA_ROOT", "/glade/campaign/collections/rda/data"))
 ERA5 = RDA / "d633000"
 GPCP = RDA / "d728009/gpcp_v3.2_daily"
+IMERG = RDA / "d734000/gpm_3imergdf_v07"
 WB2 = Path(os.environ.get(
     "WB2_ROOT", "/glade/campaign/univ/ucit0011/cchristo/wxquest_data/weatherbench2/1p5deg"))
 DEFAULT_OUT = "/glade/campaign/univ/ucit0011/cchristo/wxquest_data/ci_verification/20200101"
@@ -411,6 +413,46 @@ def build_gpcp(outdir):
 
 
 # ---------------------------------------------------------------------------
+# 3b. IMERG V07B Final daily
+# ---------------------------------------------------------------------------
+def build_imerg(outdir):
+    days = [START + i * DAY for i in range(NDAYS)]
+    W = None
+    pr = np.empty((NDAYS, 180, 360), np.float32)
+    files = []
+    for i, day in enumerate(days):
+        path = (IMERG / f"{day:%Y}" / f"{day:%m}" /
+                f"3B-DAY.MS.MRG.3IMERG.{day:%Y%m%d}-S000000-E235959.V07B.nc4")
+        files.append(path.name)
+        ds = open_nc(path)
+        if ds.attrs.get("BeginDate") != f"{day:%Y-%m-%d}" or ds.attrs.get("EndDate") != f"{day:%Y-%m-%d}":
+            raise ValueError(f"unexpected IMERG day {ds.attrs.get('BeginDate')} in {path}")
+        # IMERG is (time, lon, lat) with lon -180..180; regrid wants (lat, lon)
+        da = ds["precipitation"].isel(time=0).transpose("lat", "lon")
+        if W is None:
+            W = regrid_weights(ds.lat.values, ds.lon.values)
+        vals = da.values.astype(np.float64)  # _FillValue already decoded to NaN
+        vals[vals < 0] = np.nan  # defensive: negative = missing
+        pr[i] = regrid(vals, *W)
+        ds.close()
+    lon, lat = coords_1deg()
+    out = xr.Dataset(coords={"lon": lon, "lat": lat, "time": time_coord(days)})
+    out["pr"] = xr.DataArray(pr.transpose(2, 1, 0), dims=("lon", "lat", "time"),
+                             attrs={"units": "mm day-1",
+                                    "long_name": "IMERG V07B Final daily precipitation, positive",
+                                    "comment": "V07 spans 90S-90N, but poleward of ~60 degrees (snow/ice "
+                                               "surfaces) the estimates are less reliable; prefer 60S-60N "
+                                               "for scoring. The few missing 0.1 degree cells are skipped "
+                                               "when averaging; a 1 degree cell is NaN only if all of its "
+                                               "0.1 degree cells are missing"})
+    out.attrs = common_attrs(
+        "GPM IMERG V07B Final daily 0.1 degree (GPM_3IMERGDF, DOI 10.5067/GPM/IMERGDF/DAY/07, "
+        "variable 'precipitation'), NCAR RDA d734000; files: " + ", ".join(files))
+    out.attrs["time_convention"] = "daily mean over the UTC day, stamped at 00Z of the day (window start)"
+    write_nc(out, Path(outdir) / "imerg_daily_1deg.nc")
+
+
+# ---------------------------------------------------------------------------
 # 4. WB2 reference RMSE (HRES, GraphCast vs WB2 ERA5 at 1.5 degree)
 # ---------------------------------------------------------------------------
 WB2_VARS = {  # output name -> (WB2 name, scale, units, is_3d)
@@ -486,7 +528,8 @@ def gmean(da):
 
 def check(outdir):
     outdir = Path(outdir)
-    for fname in ("era5_pl_00z_1deg.nc", "era5_sfc_daily_1deg.nc", "gpcp_daily_1deg.nc"):
+    for fname in ("era5_pl_00z_1deg.nc", "era5_sfc_daily_1deg.nc", "gpcp_daily_1deg.nc",
+                  "imerg_daily_1deg.nc"):
         p = outdir / fname
         if not p.exists():
             print(f"MISSING {p}")
@@ -507,6 +550,9 @@ def check(outdir):
                 per_t = [gmean(da.isel(time=i)) for i in range(ds.sizes["time"])]
                 msg = f"mean {np.mean(per_t):.5g} (per-time {min(per_t):.4g}..{max(per_t):.4g})"
             print(f"   {v:5s} [{da.attrs.get('units', '')}] gmean {msg}  nNaN={nnan} allNaN={allnan}")
+            if v == "pr":  # common band where IMERG is (nearly) complete
+                band = da.sel(lat=slice(-60, 60))
+                print(f"   {v:5s} 60S-60N mean {gmean(band):.5g}  nNaN={int(band.isnull().sum())}")
         ds.close()
     p = outdir / "wb2_reference_rmse.csv"
     if p.exists():
@@ -523,12 +569,13 @@ def check(outdir):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["pl", "sfc", "gpcp", "wb2", "check", "all"])
+    ap.add_argument("step", choices=["pl", "sfc", "gpcp", "imerg", "wb2", "check", "all"])
     ap.add_argument("--outdir", default=DEFAULT_OUT)
     a = ap.parse_args()
     Path(a.outdir).mkdir(parents=True, exist_ok=True)
-    steps = ["pl", "sfc", "gpcp", "wb2", "check"] if a.step == "all" else [a.step]
-    fn = {"pl": build_pl, "sfc": build_sfc, "gpcp": build_gpcp, "wb2": build_wb2, "check": check}
+    steps = ["pl", "sfc", "gpcp", "imerg", "wb2", "check"] if a.step == "all" else [a.step]
+    fn = {"pl": build_pl, "sfc": build_sfc, "gpcp": build_gpcp, "imerg": build_imerg,
+          "wb2": build_wb2, "check": check}
     for s in steps:
         print(f"[{dt.datetime.now():%H:%M:%S}] step {s}", flush=True)
         fn[s](a.outdir)
