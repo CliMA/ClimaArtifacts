@@ -100,7 +100,7 @@ S. Gupta et al 2022, 2024](https://github.com/CliMA/ClimaArtifacts/tree/main/soi
 - [ECCO v4 sea-ice initial conditions for January 2010, on the ECCO v4 native grid](https://github.com/CliMA/ClimaArtifacts/tree/main/ecco4_seaice_initial_conditions_2010_01)
 - [ETOPO bathymetry regridded onto the one-, half- and quarter-degree tripolar grids](https://github.com/CliMA/ClimaArtifacts/tree/main/tripolar_bathymetry)
 - [eORCA1, eORCA05 and eORCA025 horizontal meshes and bathymetry](https://github.com/CliMA/ClimaArtifacts/tree/main/orca_grid)
-- [GPCP precipitation data](https://github.com/CliMA/ClimaArtifacts/tree/main/precipitation_obs)
+- [GPCP Version 3.3 monthly precipitation](https://github.com/CliMA/ClimaArtifacts/tree/main/precipitation_obs)
 - [CERES radiative fluxes data](https://github.com/CliMA/ClimaArtifacts/tree/main/radiation_obs)
 - [RMSE for CMIP models](https://github.com/CliMA/ClimaArtifacts/tree/main/cmip_model_rmse)
 - [Earth orography at 30 and 60 arc-second resolutions](https:////github.com/CliMA/ClimaArtifacts/tree/main/earth_orography)
