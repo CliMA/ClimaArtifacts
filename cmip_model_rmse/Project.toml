@@ -1,3 +1,8 @@
 [deps]
+ClimaAnalysis = "29b5916a-a76c-4e73-9657-3c8fd22e65e6"
 ClimaArtifactsHelper = "6ffa2572-8378-4377-82eb-ea11db28b255"
-HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+NCDatasets = "85f8d34a-cbdd-5861-8df4-14fed0d494ab"
+
+[sources]
+ClimaArtifactsHelper = {path = "../ClimaArtifactsHelper.jl"}

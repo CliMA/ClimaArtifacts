@@ -102,7 +102,7 @@ S. Gupta et al 2022, 2024](https://github.com/CliMA/ClimaArtifacts/tree/main/soi
 - [eORCA1, eORCA05 and eORCA025 horizontal meshes and bathymetry](https://github.com/CliMA/ClimaArtifacts/tree/main/orca_grid)
 - [GPCP Version 3.3 monthly precipitation](https://github.com/CliMA/ClimaArtifacts/tree/main/precipitation_obs)
 - [CERES radiative fluxes data](https://github.com/CliMA/ClimaArtifacts/tree/main/radiation_obs)
-- [RMSE for CMIP models](https://github.com/CliMA/ClimaArtifacts/tree/main/cmip_model_rmse)
+- [RMSE for CMIP6 AMIP and nextGEMS models](https://github.com/CliMA/ClimaArtifacts/tree/main/cmip_model_rmse)
 - [Earth orography at 30 and 60 arc-second resolutions](https:////github.com/CliMA/ClimaArtifacts/tree/main/earth_orography)
 - [Monthly Mean CO2 from Mauna Loa](https://github.com/CliMA/ClimaArtifacts/tree/main/co2_dataset)
 - [Land-sea mask](https://github.com/CliMA/ClimaArtifacts/tree/main/landsea_mask)
