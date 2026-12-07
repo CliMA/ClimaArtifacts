@@ -25,17 +25,17 @@ const CONVERSIONS = Dict(
 )
 
 """
-    Source(; files, name, units = nothing, dates = nothing, scale = 1, obs = nothing)
+    Source(; file, name, units = nothing, dates = nothing, scale = 1, obs = nothing)
 
-The monthly variable `name`, averaged over `files`, paths in `DATA_DIR`.
+The monthly variable `name` of `file`, a path in `DATA_DIR`.
 
-When those of the files are wrong, `units` is `units in the files => actual
-units` and `dates` is the time axis. The data is multiplied by `scale`. `obs` is
-the observed variable it is compared with, if it is not the variable of its CSV
+When those of the file are wrong, `units` is `units in the file => actual units`
+and `dates` is the time axis. The data is multiplied by `scale`. `obs` is the
+observed variable it is compared with, if it is not the variable of its CSV
 file.
 """
 Base.@kwdef struct Source
-    files::Vector{String}
+    file::String
     name::String
     units::Union{Pair{String, String}, Nothing} = nothing
     dates::Union{Vector{Dates.DateTime}, Nothing} = nothing
@@ -60,10 +60,10 @@ months_in(years) = [Dates.DateTime(year, month) for year in years for month in 1
 const GPCP = joinpath("OBS", "gpcp.precip.mon.mean.197901-202305.nc")
 const CERES = joinpath("OBS", "CERES_EBAF-TOA_Ed4.2_Subset_200003-202303.g025.nc")
 const OBS = Dict(
-    "pr" => Source(; files = [GPCP], name = "precip"),
-    "rlut" => Source(; files = [CERES], name = "toa_lw_all_mon"),
-    "rsut" => Source(; files = [CERES], name = "toa_sw_all_mon"),
-    "rsdt" => Source(; files = [CERES], name = "solar_mon"),
+    "pr" => Source(; file = GPCP, name = "precip"),
+    "rlut" => Source(; file = CERES, name = "toa_lw_all_mon"),
+    "rsut" => Source(; file = CERES, name = "toa_sw_all_mon"),
+    "rsdt" => Source(; file = CERES, name = "solar_mon"),
 )
 # Observed variables that are the difference of two of `OBS`: the net downward
 # TOA shortwave radiation is the incoming minus the outgoing
@@ -86,10 +86,6 @@ const AMIP_CORRECTIONS = Dict(
     # The precipitation of CIESM is 1000 times too small
     ("CIESM", "pr") => (; scale = 1000),
 )
-# TYPO: cmip_rmse_analysis.m matches files by substring, so its CNRM-CM6-1 row
-# is the average of the CNRM-CM6-1 and CNRM-CM6-1-HR runs. Kept to match
-# cmip_rmse_analysis.m.
-const AMIP_AVERAGED = Dict("CNRM-CM6-1" => ["CNRM-CM6-1", "CNRM-CM6-1-HR"])
 
 const ICON = joinpath("nextGEMS_c3", "NextGems_cycle3_D17_3.1_ICON_202001-202412.g025.nc")
 const IFS =
@@ -111,9 +107,7 @@ models() = [
     Model(
         "nextGEMS-ICON",
         months_in(2021:2024),
-        Dict(
-            v => Source(; files = [ICON], name = v, dates = ICON_DATES) for v in VARIABLES
-        ),
+        Dict(v => Source(; file = ICON, name = v, dates = ICON_DATES) for v in VARIABLES),
     )
     # The units in the IFS file are those of accumulated fields, but the data
     # are rates
@@ -122,14 +116,14 @@ models() = [
         IFS_DATES,
         Dict(
             "pr" => Source(;
-                files = [IFS],
+                file = IFS,
                 name = "tp",
                 units = "m" => "m s-1",
                 dates = IFS_DATES,
             ),
             # ttr is net downward
             "rlut" => Source(;
-                files = [IFS],
+                file = IFS,
                 name = "ttr",
                 units = "J m**-2" => "W m-2",
                 dates = IFS_DATES,
@@ -138,7 +132,7 @@ models() = [
             # There is no rsut. As in cmip_rmse_analysis.m, the net downward tsr is
             # compared with the observed one.
             "rsut" => Source(;
-                files = [IFS],
+                file = IFS,
                 name = "tsr",
                 units = "J m**-2" => "W m-2",
                 dates = IFS_DATES,
@@ -156,7 +150,7 @@ Return the row of the AMIP `model`.
 function amip_model(model)
     sources = Dict(
         varname => Source(;
-            files = amip_file.(varname, get(AMIP_AVERAGED, model, [model])),
+            file = amip_file(varname, model),
             name = varname,
             get(AMIP_CORRECTIONS, (model, varname), (;))...,
         ) for varname in VARIABLES
@@ -185,21 +179,13 @@ Load `source` as monthly means in Float64, with dates on the first day of the
 month and in the units of `CONVERSIONS`. Error if the data has missing values.
 """
 function load(source)
-    description = "$(source.name) in $(source.files)"
-    runs = map(source.files) do file
-        var = read_monthly(joinpath(DATA_DIR, file), source.name, source.dates)
-        ClimaAnalysis.transform_dates!(var, Dates.firstdayofmonth)
-        any(x -> ismissing(x) || isnan(x), var.data) &&
-            error("$(source.name) in $file has missing values")
-        var
-    end
-    all(run -> run.dims == first(runs).dims, runs) ||
-        error("$description have different dimensions")
-    # The time dimension is relative to the start date of each file
-    allequal(ClimaAnalysis.dates.(runs)) || error("$description have different dates")
-    allequal(ClimaAnalysis.units.(runs)) || error("$description have different units")
+    path = joinpath(DATA_DIR, source.file)
+    description = "$(source.name) in $path"
+    var = read_monthly(path, source.name, source.dates)
+    ClimaAnalysis.transform_dates!(var, Dates.firstdayofmonth)
+    any(x -> ismissing(x) || isnan(x), var.data) && error("$description has missing values")
 
-    units = ClimaAnalysis.units(first(runs))
+    units = ClimaAnalysis.units(var)
     if !isnothing(source.units)
         file_units, actual_units = source.units
         units == file_units ||
@@ -209,8 +195,7 @@ function load(source)
     haskey(CONVERSIONS, units) || error("No conversion from \"$units\" for $description")
     rmse_units, factor = CONVERSIONS[units]
 
-    data = sum(Float64.(run.data) for run in runs) ./ length(runs)
-    var = ClimaAnalysis.remake(first(runs); data = data .* source.scale .* factor)
+    var = ClimaAnalysis.remake(var; data = Float64.(var.data) .* source.scale .* factor)
     ClimaAnalysis.set_units!(var, rmse_units)
     return var
 end
