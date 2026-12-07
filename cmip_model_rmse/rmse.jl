@@ -4,6 +4,21 @@
 import ClimaAnalysis
 import Dates
 
+# The columns of the CSV files are these seasons, then the annual mean (ANN)
+const SEASONS = ("DJF", "MAM", "JJA", "SON")
+
+# Suffix of the CSV file => the windows of the months of a model, each the
+# months of a climatology, or `nothing` if the model is not in the file. The
+# RMSEs of the windows are averaged.
+const PERIODS = [
+    # The last 20 years, for the models that have them
+    "amip" => months -> length(months) >= 20 * 12 ? [last(months, 20 * 12)] : nothing,
+    # The last 5 years, or all the years of a shorter run
+    "amip_5yr" => months -> [last(months, min(5 * 12, length(months)))],
+    # Each year
+    "amip_1yr" => months -> collect(Iterators.partition(months, 12)),
+]
+
 """
     window_months(var, months)
 
@@ -29,23 +44,25 @@ end
 """
     seasonal_means(var)
 
-Return the time averages over DJF, MAM, JJA, SON, and all months (ANN). Each
+Return the time averages over each of `SEASONS` and over all months (ANN). Each
 month has the same weight.
 """
 function seasonal_means(var)
-    MAM, JJA, SON, DJF = ClimaAnalysis.split_by_season(var)
-    return [ClimaAnalysis.average_time(v) for v in (DJF, MAM, JJA, SON, var)]
+    seasons = ClimaAnalysis.split_by_season(var; seasons = SEASONS)
+    return [ClimaAnalysis.average_time(v) for v in (seasons..., var)]
 end
 
 """
     observed_climatology(varname)
 
-Return the seasonal means of the observations of `varname` from December 2000 to
-November 2020.
+Return the seasonal means of the observations of `varname` over `OBS_MONTHS`.
 """
 function observed_climatology(varname)
-    months = Dates.DateTime(2000, 12):Dates.Month(1):Dates.DateTime(2020, 11)
-    return seasonal_means(window_months(load_obs(varname), months))
+    if haskey(OBS_DIFFERENCES, varname)
+        minuend, subtrahend = OBS_DIFFERENCES[varname]
+        return observed_climatology(minuend) .- observed_climatology(subtrahend)
+    end
+    return seasonal_means(window_months(load(OBS[varname]), OBS_MONTHS))
 end
 
 """
@@ -69,62 +86,21 @@ end
 """
     rmse_rows(varname)
 
-Return a dictionary mapping each period to its rows, a vector of
+Return a dictionary mapping each period of `PERIODS` to its rows, a vector of
 `model name => RMSEs` with the RMSEs of the seasons of `seasonal_means`.
 """
 function rmse_rows(varname)
-    amip_models = [
-        "ACCESS-CM2", "ACCESS-ESM1-5", "BCC-CSM2-MR", "BCC-ESM1", "CAMS-CSM1-0", "CIESM",
-        "CNRM-CM6-1", "CNRM-CM6-1-HR", "CNRM-ESM2-1", "FGOALS-f3-L", "GISS-E2-2-G",
-        "HadGEM3-GC31-LL", "HadGEM3-GC31-MM", "INM-CM4-8", "INM-CM5-0", "KACE-1-0-G",
-        "MIROC6", "MIROC-ES2L", "MPI-ESM1-2-HR", "MRI-ESM2-0", "NESM3", "NorESM2-LM",
-        "SAM0-UNICON", "UKESM1-0-LL",
-    ]
-    # As in cmip_rmse_analysis.m, the AMIP years run from December to November,
-    # so that DJF is a contiguous season, and the nextGEMS years from January to
-    # December. ICON drops its first year because of a large drift, and IFS has
-    # no 2023.
-    amip_months = collect(Dates.DateTime(1994, 12):Dates.Month(1):Dates.DateTime(2014, 11))
-    icon_months = collect(Dates.DateTime(2021, 1):Dates.Month(1):Dates.DateTime(2024, 12))
-    ifs_months = filter(
-        month -> Dates.year(month) != 2023,
-        Dates.DateTime(2020, 1):Dates.Month(1):Dates.DateTime(2024, 12),
-    )
-    # Row name, name in the files, directory in `PREPROCESSED_DIR`, and months
-    models = [
-        [(model, model, "amip", amip_months) for model in amip_models]
-        ("nextGEMS-ICON", "ICON", "nextGEMS_c3", icon_months)
-        ("nextGEMS-IFS", "IFS", "nextGEMS_c3", ifs_months)
-    ]
-
-    obs_means = observed_climatology(varname)
-    rows = Dict(
-        period => Pair{String, Vector{Float64}}[] for period in ("amip", "amip_5yr", "amip_1yr")
-    )
-    for (row_name, model, dir, months) in models
-        # Each period is a list of windows, each the months of a climatology;
-        # the RMSE is averaged over the windows. The models with fewer than 20
-        # years, the nextGEMS runs, are not in the 20-year period, and their
-        # 5-year climatology is over all their years.
-        periods = Dict(
-            "amip_5yr" => [last(months, 5 * 12)],
-            "amip_1yr" => collect(Iterators.partition(months, 12)),
-        )
-        if length(months) >= 20 * 12
-            periods["amip"] = [last(months, 20 * 12)]
-        end
-        if model == "IFS" && varname == "rsut"
-            # IFS has no rsut, so compare its net TOA shortwave rsnt with the
-            # observed solar minus reflected, as in cmip_rmse_analysis.m
-            model_var = load_model("rsnt", model, dir)
-            model_obs_means = observed_climatology("rsdt") .- obs_means
-        else
-            model_var = load_model(varname, model, dir)
-            model_obs_means = obs_means
-        end
-        for (period, windows) in periods
-            rmses = mean_rmse(model_var, model_obs_means, windows)
-            push!(rows[period], row_name => rmses)
+    rows = Dict(period => Pair{String, Vector{Float64}}[] for (period, _) in PERIODS)
+    climatologies = Dict{String, Any}()
+    for model in models()
+        source = model.sources[varname]
+        model_var = load(source)
+        obs_name = something(source.obs, varname)
+        obs_means = get!(() -> observed_climatology(obs_name), climatologies, obs_name)
+        for (period, period_windows) in PERIODS
+            windows = period_windows(model.months)
+            isnothing(windows) && continue
+            push!(rows[period], model.name => mean_rmse(model_var, obs_means, windows))
         end
     end
     return rows
@@ -138,8 +114,7 @@ Write `rows`, a vector of `model name => RMSEs`, to `path` in the format read by
 """
 function write_csv(path, rows)
     open(path, "w") do io
-        # The columns are in the order of seasonal_means
-        println(io, "# Model,DJF,MAM,JJA,SON,ANN")
+        println(io, join(("# Model", SEASONS..., "ANN"), ","))
         for (model, rmses) in rows
             println(io, join([model, rmses...], ","))
         end

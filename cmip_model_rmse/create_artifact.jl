@@ -9,8 +9,6 @@ include("rmse.jl")
 output_dir = "cmip_model_rmse_v2_artifact"
 
 isdir(DATA_DIR) || error("$DATA_DIR not found. Run download_data.py first.")
-rm(PREPROCESSED_DIR; recursive = true, force = true)
-foreach(preprocess, input_files())
 
 if isdir(output_dir)
     @warn "$output_dir already exists. Content will end up in the artifact and may be overwritten."
@@ -19,7 +17,7 @@ else
     mkdir(output_dir)
 end
 
-for varname in ("pr", "rlut", "rsut")
+for varname in VARIABLES
     @info "Computing the RMSEs of $varname"
     for (period, rows) in rmse_rows(varname)
         # File names expected by ClimaCoupler
@@ -29,4 +27,4 @@ for varname in ("pr", "rlut", "rsut")
 end
 
 @info "Data files generated!"
-ClimaArtifactsHelper.create_artifact_guided(output_dir; artifact_name = "cmip_model_rmse")
+ClimaArtifactsHelper.create_artifact_guided(output_dir; artifact_name = basename(@__DIR__))

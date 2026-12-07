@@ -68,13 +68,12 @@ To recreate the artifact:
 into `sim_and_obs_data/` in the current directory. To download them elsewhere, set
 `CMIP_RMSE_DOWNLOAD_DIR` for both steps 3 and 5.
 
-`create_artifact.jl` preprocesses the input files into `preprocessed_data/` and writes the
-CSV files to `cmip_model_rmse_v2_artifact/`.
+`create_artifact.jl` writes the CSV files to `cmip_model_rmse_v2_artifact/`.
 
 ## Requirements
 - Julia 1.13
 - Python >= 3.10
-- 1.3 GB of free disk space for the input and preprocessed files
+- 1.2 GB of free disk space for the input files
 
 ## Citation
 
