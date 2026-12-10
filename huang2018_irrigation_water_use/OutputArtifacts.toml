@@ -1,0 +1,6 @@
+[huang2018_irrigation_water_use]
+git-tree-sha1 = "9059c14ea1627c51eda853011ab0bc0968503e30"
+
+    [[huang2018_irrigation_water_use.download]]
+    sha256 = "ace573354ec1646cd1dcb75998ce2f9243f6cfe8267f14038ed317dbfea7fe85"
+    url = "https://caltech.box.com/shared/static/wz927sig947pxunyoc8aiofdfrr6ayap.gz"
