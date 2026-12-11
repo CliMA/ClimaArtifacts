@@ -41,6 +41,7 @@ artifacts.
 - [MERRA-2 Aerosol Diagnostics (monthly mean 1980 to 2024)](https://github.com/CliMA/ClimaArtifacts/tree/main/merra2_AOD)
 - [MODIS liquid and ice water path (monthly mean 2002 to 2025)](https://github.com/CliMA/ClimaArtifacts/tree/main/modis_lwp_iwp)
 - [CloudSat/CALIPSO 3S-GEOPROF-COMB dataset](https://github.com/CliMA/ClimaArtifacts/tree/main/calipso_cloudsat)
+- [EarthCARE ACM_CLP cloud fraction on levels and liquid and frozen water paths (monthly, Dec 2025 to Apr 2026)](https://github.com/CliMA/ClimaArtifacts/tree/main/earthcare_clp)
 - [Monthly total solar irradiance from 1850 to 2299](https://github.com/CliMA/ClimaArtifacts/tree/main/cmip_monthly_tsi)
 - [Pre-computed orographic gravity wave drag tensors (h_elem=4,6,8,12,16,30,60)](https://github.com/CliMA/ClimaArtifacts/tree/main/ogw_computed_drag)
 - [WeatherQuest initial conditions](https://github.com/CliMA/ClimaArtifacts/tree/main/wxquest_initial_conditions)
