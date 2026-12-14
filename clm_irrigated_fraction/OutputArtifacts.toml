@@ -1,0 +1,7 @@
+[clm_irrigated_fraction]
+git-tree-sha1 = "23dfb5a5b39cc04a2b1b59f67efdb0817299a0c7"
+
+    [[clm_irrigated_fraction.download]]
+    sha256 = "36d403e4c2b8af8f5373d7b15b3a78a279ef9ed52902581fe081d533bb9d4226"
+    size = 23946
+    url = "https://caltech.box.com/shared/static/ky4wy6p79s4xdofqpkyakrygsk3eokso.gz"
