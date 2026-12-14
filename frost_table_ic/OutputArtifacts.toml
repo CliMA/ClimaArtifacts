@@ -1,0 +1,7 @@
+[frost_table_ic]
+git-tree-sha1 = "65d5a98f6781eb0e78226014cde8990660d1fb8e"
+
+    [[frost_table_ic.download]]
+    sha256 = "ee2daf4e7e995bc266a236fdc11ab43c5ddfce45df7e65f91a818a9c3af6d44a"
+    size = 3517082
+    url = "https://caltech.box.com/shared/static/0mm7znq9gaptsq02piuny1iq3fbh6bji.gz"
