@@ -1,54 +1,69 @@
-# Precipitation data from GPCP
+# Precipitation data from GPCP Version 3.3
 
-This artifact contains monthly mean precipitation from the Global Precipitation Climatology Project (GPCP)
-from January 1979 to September 2024. A current version of data, with data from January 1979 to the present
-can be downloaded from the
-NOAA: [GPCP Monthly Analysis Product](https://psl.noaa.gov/data/gridded/data.gpcp.html).
+This artifact contains monthly mean precipitation from the Global Precipitation Climatology
+Project (GPCP) Version 3.3, from the NOAA Climate Data Record (CDR) [Precipitation - GPCP
+Monthly](https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ncdc:C01725/html)
+spanning from January 1983 to November 2025.
 
 ## Usage
 
-To recreate the artifact:
+To recreate the artifact, run from this directory
 
-Run `julia --project create_artifact.jl`
+```bash
+julia --project -e 'using Pkg; Pkg.instantiate()'
+julia --project create_artifact.jl
+```
+
+This needs about 4.6 GB of free disk space.
 
 ## Data Specifications
 
 ### Temporal Coverage
 
-- Monthly values 1979/01 through 2024/09
+- Monthly values 1983/01 through 2025/11
+- Each time is the first day of the month
 
 ### Spatial Coverage
 
-- 88.75N - 88.75S, 1.25E - 358.75E,
-- 2.5 degree latitude x 2.5 degree longitude global grid
-
-### Caveats
-
-- The last 2 months are interim data. Interim data covers 2024/08 through latest
+- 89.75S - 89.75N, 179.75W - 179.75E
+- 0.5 degree latitude x 0.5 degree longitude global grid (720 x 360)
 
 ### Files
 
-- This artifact contains one file, `precip.mon.mean.nc`, which is 20MB and contains the `precip` variable
+- This artifact contains one file, `precip.mon.mean.nc`, with the variables
+  `precip`, `lon`, `lat`, `time` and `time_bnds`.
 
 ### Description
 
-The following description is taken directly from the [NOAA](https://psl.noaa.gov/data/gridded/data.gpcp.html):
+The following description is taken directly from the
+[NCEI](https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ncdc:C01725/html):
 
-The GPCP Monthly product provides a consistent analysis of global precipitation from an
-integration of various satellite data sets over land and ocean and a gauge analysis over land.
-Data from rain gauge stations, satellites, and sounding observations have been merged to estimate
-monthly rainfall on a 2.5-degree global grid from 1979 to the present. The careful combination
-of satellite-based rainfall estimates provides the most complete analysis of rainfall available
-to date over the global oceans, and adds necessary spatial detail to the rainfall analyses over land.
+The Global Precipitation Climatology Project (GPCP) consists of monthly satellite-gauge and
+associated precipitation error estimates and covers the period January 1983 to the present.
+For GPCP V3 monthly precipitation, the primary outputs include combined satellite-gauge
+precipitation rate, combined satellite-gauge precipitation random error, multi-satellite
+precipitation, wind-loss adjusted gauge precipitation, and probability of liquid phase,
+among others. The product is archived on a 0.5-degree global grid.
 
 ### Variables
 
 #### precip
 
-- **long_name**: Average Monthly Rate of Precipitation
+- **long_name**: combined satellite-gauge precipitation
 - **Dimensions**: lon × lat × time
 - **Datatype**: Union{Missing, Float32}
 - **units**: mm/day
+- **_FillValue**: -99999
+
+`precip` is `sat_gauge_precip` from the source files, renamed to keep the variable name of
+the previous version of this artifact. Its type, values and attributes are unchanged, apart
+from reordering the latitudes. The other attributes come from the first monthly file,
+except:
+
+- `RangeEndingDate` and the `end_date` of `time`, which are set to the end of the whole period,
+- `GranuleID`, `ProductionDateTime` and `Dataset_Release_Date`, which differ between the
+  monthly files and are removed,
+- `history`, which is added and names the first and last monthly files.
 
 ## Citations and Usage Restrictions
 
@@ -59,6 +74,4 @@ is used in documents or publications using this data.
 
 ### Citation
 
-Adler, R.F., G.J. Huffman, A. Chang, R. Ferraro, P. Xie, J. Janowiak, B. Rudolf, U. Schneider,
-S. Curtis, D. Bolvin, A. Gruber, J. Susskind, and P. Arkin,
-2003: The Version 2 Global Precipitation Climatology Project (GPCP) Monthly Precipitation Analysis (1979-Present). J. Hydrometeor., 4,1147-1167.
+Cite as: Adler, Robert; Gu, Guojun; Behrangi, Ali; Huffman, George; Bolvin, David; Nelkin, Eric; and NOAA CDR Program. 2025. NOAA Climate Data Record (CDR) of the Global Precipitation Climatology Project (GPCP) Monthly Version 3.3. [indicate subset used]. National Centers for Environmental Information. https://doi.org/10.25921/bw8h-xr11. Accessed [date].
