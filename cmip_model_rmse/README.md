@@ -26,6 +26,8 @@ The units are mm/day for `pr` and W m^-2 for `rlut` and `rsut`.
 | `<var>_rmse_amip_<var>_amip_5yr.csv` | The 5-year model climatology, Dec 2009 - Nov 2014 |
 | `<var>_rmse_amip_<var>_amip_1yr.csv` | Each 1-year model climatology of Dec 1994 - Nov 2014, averaged over the 20 years |
 
+The years in the table are those of the AMIP models. See the notes for those of nextGEMS.
+
 In all files, the model climatologies are compared against the Dec 2000 - Nov 2020
 observational climatology, and the RMSE is area weighted.
 
@@ -45,6 +47,10 @@ The `5yr` and `1yr` files also have the rows `nextGEMS-ICON` and `nextGEMS-IFS`.
   repository has no 2023 for IFS). The `5yr` files have the RMSE of the climatology over
   these four years and the `1yr` files the mean of the RMSE of each year. The nextGEMS years
   run from January to December, so DJF is January, February, and December of the same year.
+- The nextGEMS runs started on 20 January 2020
+  ([Segura et al., 2025](https://gmd.copernicus.org/articles/18/7735/2025/)), so the first
+  month of `nextGEMS-IFS` is only a partial month. It has the same weight as the other
+  months, as in `cmip_rmse_analysis.m`.
 - For `nextGEMS-IFS`, `rsut` is the RMSE of the net TOA shortwave radiation against CERES
   solar minus reflected shortwave radiation, as in `cmip_rmse_analysis.m`.
 - The row `CNRM-CM6-1` differs from `cmip_rmse_analysis.m` and from the previous version of
@@ -52,7 +58,8 @@ The `5yr` and `1yr` files also have the rows `nextGEMS-ICON` and `nextGEMS-IFS`.
   substring, so `CNRM-CM6-1` in its AMIP model list also matches the CNRM-CM6-1-HR files,
   and its row is the RMSE of the average of the two runs (its CMIP6 model list writes
   `CNRM-CM6-1_` to avoid this). Here, the row is the RMSE of the CNRM-CM6-1 run alone.
-- As in `cmip_rmse_analysis.m`, the precipitation of CIESM is multiplied by 1000.
+- As in `cmip_rmse_analysis.m`, the precipitation of CIESM is multiplied by 1000. Its
+  global mean in the file is 0.003 mm/day, compared with about 3 mm/day in other models.
 - The `1yr` files are the commented-out `rmse_1yr` of `cmip_rmse_analysis.m`, averaged over
   the years. `cmip_rmse_analysis.m` has no `1yr` calculation for nextGEMS.
 

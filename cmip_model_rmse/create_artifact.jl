@@ -84,7 +84,8 @@ mkpath(OUTPUT_DIR)
 observed = Dict(name => climatology(var) for (name, var) in load_observations())
 for variable in VARIABLES
     @info "Computing the RMSEs of $variable"
-    # (model, monthly data, observed climatology)
+    # (model, monthly data, observed climatology). The observed variable is `variable`,
+    # except for the `rsut` of IFS, see `IFS_VARIABLES`.
     amip = [
         (model, load_amip(model, variable), observed[CMIP_VARIABLES[variable].obs])
         for model in AMIP_MODELS

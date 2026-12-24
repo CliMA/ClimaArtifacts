@@ -53,7 +53,8 @@ const AMIP_MODELS = [
 ]
 # The years run from December to November, so that DJF is a contiguous season
 const AMIP_MONTHS = DateTime(1994, 12):Month(1):DateTime(2014, 11)
-# As in cmip_rmse_analysis.m, because the precipitation of CIESM is 1000 times too small
+# The precipitation in the CIESM file is 1000 times too small, with a global mean of
+# 0.003 mm/day. cmip_rmse_analysis.m has the same correction.
 const AMIP_CORRECTIONS = Dict(("CIESM", "pr") => 1000)
 
 # `file_months` are the months in the file, which has no usable time axis, and `months`
@@ -142,6 +143,17 @@ select_months(var, months) =
     ClimaAnalysis.select(var; by = ClimaAnalysis.MatchValue(), time = collect(months))
 
 """
+    convert_to_units(var, variable, factor)
+
+Multiply `var` by `factor`, which converts it to the `UNITS` of `variable`.
+"""
+convert_to_units(var, variable, factor) = ClimaAnalysis.convert_units(
+    var,
+    UNITS[variable];
+    conversion_function = x -> factor * x,
+)
+
+"""
     load_amip(model, variable)
 
 Return the monthly `variable` of the AMIP `model` in `UNITS`.
@@ -154,12 +166,8 @@ function load_amip(model, variable)
 
     (; name, units, factor) = CMIP_VARIABLES[variable]
     var = read_monthly(only(paths), name, units, AMIP_MONTHS)
-    factor *= get(AMIP_CORRECTIONS, (model, variable), 1)
-    return ClimaAnalysis.convert_units(
-        var,
-        UNITS[variable];
-        conversion_function = x -> factor * x,
-    )
+    correction = get(AMIP_CORRECTIONS, (model, variable), 1)
+    return convert_to_units(var, variable, correction * factor)
 end
 
 """
@@ -172,11 +180,7 @@ function load_nextgems(run, variable)
     path = joinpath(DATA_DIR, "nextGEMS_c3", run.file)
     (; name, units, factor) = run.variables[variable]
     var = read_monthly(path, name, units, run.months; run.file_months)
-    return ClimaAnalysis.convert_units(
-        var,
-        UNITS[variable];
-        conversion_function = x -> factor * x,
-    )
+    return convert_to_units(var, variable, factor)
 end
 
 """
