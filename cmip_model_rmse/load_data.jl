@@ -1,10 +1,10 @@
-# The input data of the archive and how it is loaded as monthly OutputVars.
-# Everything specific to a dataset is in the tables of this file; the functions
-# below them and rmse.jl are generic.
+# The observations and the model output, loaded as monthly OutputVars in the units of the
+# RMSEs. What is specific to a dataset is in the constants at the top.
+using Dates
+using NCDatasets
 
 import ClimaAnalysis
-import Dates
-import NCDatasets
+import ClimaAnalysis.Template: TemplateVar, add_attribs, add_data, add_dim, initialize
 
 const DATA_DIR = joinpath(
     get(ENV, "CMIP_RMSE_DOWNLOAD_DIR", "sim_and_obs_data"),
@@ -12,63 +12,37 @@ const DATA_DIR = joinpath(
     "data",
 )
 
-# Variables with CSV files
-const VARIABLES = ("pr", "rlut", "rsut")
+# Units of the loaded variables
+const UNITS = Dict("pr" => "mm/day", "rlut" => "W m-2", "rsut" => "W m-2")
 
-# Units of the files => units of the RMSEs and the factor that converts to them
-const CONVERSIONS = Dict(
-    "mm/day" => ("mm/day", 1),
-    # 1 kg m^-2 of water is 1 mm deep
-    "kg m-2 s-1" => ("mm/day", 86400),
-    "m s-1" => ("mm/day", 86400 * 1000),
-    "W m-2" => ("W m-2", 1),
+months_in(years) = [DateTime(year, month) for year in years for month in 1:12]
+
+# Observations
+
+const GPCP_FILE = joinpath(DATA_DIR, "OBS", "gpcp.precip.mon.mean.197901-202305.nc")
+const CERES_FILE =
+    joinpath(DATA_DIR, "OBS", "CERES_EBAF-TOA_Ed4.2_Subset_200003-202303.g025.nc")
+const OBS_MONTHS = DateTime(2000, 12):Month(1):DateTime(2020, 11)
+
+# Models
+#
+# For each variable: its name and units attribute in the model files, the factor that
+# converts the data to `UNITS`, and the observed variable it is compared with
+
+const CMIP_VARIABLES = Dict(
+    # 1 kg m-2 of water is 1 mm deep
+    "pr" => (; name = "pr", units = "kg m-2 s-1", factor = 86400, obs = "pr"),
+    "rlut" => (; name = "rlut", units = "W m-2", factor = 1, obs = "rlut"),
+    "rsut" => (; name = "rsut", units = "W m-2", factor = 1, obs = "rsut"),
 )
-
-"""
-    Source(; file, name, units = nothing, dates = nothing, scale = 1, obs = nothing)
-
-The monthly variable `name` of `file`, a path in `DATA_DIR`.
-
-When those of the file are wrong, `units` is `units in the file => actual units`
-and `dates` is the time axis. The data is multiplied by `scale`. `obs` is the
-observed variable it is compared with, if it is not the variable of its CSV
-file.
-"""
-Base.@kwdef struct Source
-    file::String
-    name::String
-    units::Union{Pair{String, String}, Nothing} = nothing
-    dates::Union{Vector{Dates.DateTime}, Nothing} = nothing
-    scale::Int = 1
-    obs::Union{String, Nothing} = nothing
-end
-
-"""
-    Model(name, months, sources)
-
-A row of the CSV files: the months of its climatologies and the source of each
-of `VARIABLES`.
-"""
-struct Model
-    name::String
-    months::Vector{Dates.DateTime}
-    sources::Dict{String, Source}
-end
-
-months_in(years) = [Dates.DateTime(year, month) for year in years for month in 1:12]
-
-const GPCP = joinpath("OBS", "gpcp.precip.mon.mean.197901-202305.nc")
-const CERES = joinpath("OBS", "CERES_EBAF-TOA_Ed4.2_Subset_200003-202303.g025.nc")
-const OBS = Dict(
-    "pr" => Source(; file = GPCP, name = "precip"),
-    "rlut" => Source(; file = CERES, name = "toa_lw_all_mon"),
-    "rsut" => Source(; file = CERES, name = "toa_sw_all_mon"),
-    "rsdt" => Source(; file = CERES, name = "solar_mon"),
+# The units attributes in the IFS file are those of accumulated fields, but the data are
+# rates in m s-1 and W m-2. The radiation is net downward. The file has no outgoing
+# shortwave radiation, so its net is compared with the observed net.
+const IFS_VARIABLES = Dict(
+    "pr" => (; name = "tp", units = "m", factor = 86400 * 1000, obs = "pr"),
+    "rlut" => (; name = "ttr", units = "J m**-2", factor = -1, obs = "rlut"),
+    "rsut" => (; name = "tsr", units = "J m**-2", factor = 1, obs = "rsnt"),
 )
-# Observed variables that are the difference of two of `OBS`: the net downward
-# TOA shortwave radiation is the incoming minus the outgoing
-const OBS_DIFFERENCES = Dict("rsnt" => ("rsdt", "rsut"))
-const OBS_MONTHS = collect(Dates.DateTime(2000, 12):Dates.Month(1):Dates.DateTime(2020, 11))
 
 const AMIP_MODELS = [
     "ACCESS-CM2", "ACCESS-ESM1-5", "BCC-CSM2-MR", "BCC-ESM1", "CAMS-CSM1-0", "CIESM",
@@ -77,156 +51,148 @@ const AMIP_MODELS = [
     "MIROC6", "MIROC-ES2L", "MPI-ESM1-2-HR", "MRI-ESM2-0", "NESM3", "NorESM2-LM",
     "SAM0-UNICON", "UKESM1-0-LL",
 ]
-# As in cmip_rmse_analysis.m, the years run from December to November, so that
-# DJF is a contiguous season
-const AMIP_MONTHS =
-    collect(Dates.DateTime(1994, 12):Dates.Month(1):Dates.DateTime(2014, 11))
-# Fields of `Source` that correct the AMIP file of a (model, variable)
-const AMIP_CORRECTIONS = Dict(
-    # The precipitation of CIESM is 1000 times too small
-    ("CIESM", "pr") => (; scale = 1000),
-)
+# The years run from December to November, so that DJF is a contiguous season
+const AMIP_MONTHS = DateTime(1994, 12):Month(1):DateTime(2014, 11)
+# As in cmip_rmse_analysis.m, because the precipitation of CIESM is 1000 times too small
+const AMIP_CORRECTIONS = Dict(("CIESM", "pr") => 1000)
 
-const ICON = joinpath("nextGEMS_c3", "NextGems_cycle3_D17_3.1_ICON_202001-202412.g025.nc")
-const IFS =
-    joinpath("nextGEMS_c3", "NextGems_cycle3_D17_3.1_IFS_202001-202412_skip2023.g025.nc")
-# The time values in the nextGEMS files are all zeros. These are the months of
-# the monthly files listed in their history attribute.
-const ICON_DATES = months_in(2020:2024)
-const IFS_DATES = months_in([2020, 2021, 2022, 2024])
-
-"""
-    models()
-
-Return the models of the CSV files, in the order of their rows.
-"""
-models() = [
-    amip_model.(AMIP_MODELS)
-    # The first year is dropped because of a large drift, as in
-    # cmip_rmse_analysis.m. The nextGEMS years run from January to December.
-    Model(
-        "nextGEMS-ICON",
-        months_in(2021:2024),
-        Dict(v => Source(; file = ICON, name = v, dates = ICON_DATES) for v in VARIABLES),
-    )
-    # The units in the IFS file are those of accumulated fields, but the data
-    # are rates
-    Model(
-        "nextGEMS-IFS",
-        IFS_DATES,
-        Dict(
-            "pr" => Source(;
-                file = IFS,
-                name = "tp",
-                units = "m" => "m s-1",
-                dates = IFS_DATES,
-            ),
-            # ttr is net downward
-            "rlut" => Source(;
-                file = IFS,
-                name = "ttr",
-                units = "J m**-2" => "W m-2",
-                dates = IFS_DATES,
-                scale = -1,
-            ),
-            # There is no rsut. As in cmip_rmse_analysis.m, the net downward tsr is
-            # compared with the observed one.
-            "rsut" => Source(;
-                file = IFS,
-                name = "tsr",
-                units = "J m**-2" => "W m-2",
-                dates = IFS_DATES,
-                obs = "rsnt",
-            ),
-        ),
-    )
+# `file_months` are the months in the file, which has no usable time axis, and `months`
+# are those used. The years run from January to December, so DJF is January, February, and
+# December of the same year.
+const NEXTGEMS_RUNS = [
+    (;
+        model = "nextGEMS-ICON",
+        file = "NextGems_cycle3_D17_3.1_ICON_202001-202412.g025.nc",
+        file_months = months_in(2020:2024),
+        # The first year has a large drift
+        months = months_in(2021:2024),
+        variables = CMIP_VARIABLES,
+    ),
+    (;
+        model = "nextGEMS-IFS",
+        file = "NextGems_cycle3_D17_3.1_IFS_202001-202412_skip2023.g025.nc",
+        file_months = months_in([2020, 2021, 2022, 2024]),
+        months = months_in([2020, 2021, 2022, 2024]),
+        variables = IFS_VARIABLES,
+    ),
 ]
 
-"""
-    amip_model(model)
+# Functions
 
-Return the row of the AMIP `model`.
 """
-function amip_model(model)
-    sources = Dict(
-        varname => Source(;
-            file = amip_file(varname, model),
-            name = varname,
-            get(AMIP_CORRECTIONS, (model, varname), (;))...,
-        ) for varname in VARIABLES
-    )
-    return Model(model, AMIP_MONTHS, sources)
+    read_monthly(path, name, units, months; file_months = nothing)
+
+Read `months` of the variable `name` of the file at `path` in Float64.
+
+Error if its units are not `units` or if it has missing months or values. The months of
+the file are `file_months`, or those of its time axis if `nothing`.
+"""
+function read_monthly(path, name, units, months; file_months = nothing)
+    if isnothing(file_months)
+        var = ClimaAnalysis.OutputVar(path, name)
+        # Some files have dates in the middle of the month
+        ClimaAnalysis.transform_dates!(var, firstdayofmonth)
+    else
+        var = read_without_time_axis(path, name, file_months)
+    end
+
+    file_units = ClimaAnalysis.units(var)
+    file_units == units ||
+        error("Expected units \"$units\" for $name in $path, got \"$file_units\"")
+    missing_months = setdiff(months, ClimaAnalysis.dates(var))
+    isempty(missing_months) || error("$name in $path has no data for $missing_months")
+    any(x -> ismissing(x) || isnan(x), var.data) &&
+        error("$name in $path has missing values")
+
+    var = select_months(var, months)
+    return ClimaAnalysis.remake(var; data = Float64.(var.data))
 end
 
 """
-    amip_file(varname, model)
+    read_without_time_axis(path, name, months)
 
-Return the path in `DATA_DIR` of the AMIP file of `varname` for `model`.
+Read the variable `name` of the file at `path` with `months` as its time axis.
+
+The times in the nextGEMS files are all zeros with units that cannot be decoded.
 """
-function amip_file(varname, model)
+function read_without_time_axis(path, name, months)
+    return NCDataset(path) do ds
+        length(months) == ds.dim["time"] ||
+            error("Expected $(length(months)) months in $path, got $(ds.dim["time"])")
+        TemplateVar() |>
+        add_dim("lon", Array(ds["lon"]); units = ds["lon"].attrib["units"]) |>
+        add_dim("lat", Array(ds["lat"]); units = ds["lat"].attrib["units"]) |>
+        add_dim("time", (months .- first(months)) ./ Second(1); units = "s") |>
+        add_attribs(;
+            short_name = name,
+            units = ds[name].attrib["units"],
+            start_date = string(first(months)),
+        ) |>
+        add_data(; data = Array(ds[name])) |>
+        initialize
+    end
+end
+
+"""
+    select_months(var, months)
+
+Select `months`, given as the first day of each month.
+"""
+select_months(var, months) =
+    ClimaAnalysis.select(var; by = ClimaAnalysis.MatchValue(), time = collect(months))
+
+"""
+    load_amip(model, variable)
+
+Return the monthly `variable` of the AMIP `model` in `UNITS`.
+"""
+function load_amip(model, variable)
     # The files are <variable>_mon_<model>_amip_<variant>_g025.nc
-    prefix = "$(varname)_mon_$(model)_amip_"
-    files = filter(startswith(prefix), readdir(joinpath(DATA_DIR, "amip")))
-    length(files) == 1 ||
-        error("Expected one AMIP file of $varname for $model, found $(length(files))")
-    return joinpath("amip", only(files))
+    prefix = joinpath(DATA_DIR, "amip", "$(variable)_mon_$(model)_amip_")
+    paths = filter(startswith(prefix), readdir(dirname(prefix); join = true))
+    length(paths) == 1 || error("Expected one file $prefix*, found $(length(paths))")
+
+    (; name, units, factor) = CMIP_VARIABLES[variable]
+    var = read_monthly(only(paths), name, units, AMIP_MONTHS)
+    factor *= get(AMIP_CORRECTIONS, (model, variable), 1)
+    return ClimaAnalysis.convert_units(
+        var,
+        UNITS[variable];
+        conversion_function = x -> factor * x,
+    )
 end
 
 """
-    load(source)
+    load_nextgems(run, variable)
 
-Load `source` as monthly means in Float64, with dates on the first day of the
-month and in the units of `CONVERSIONS`. Error if the data has missing values.
+Return the monthly `variable` of `run`, one of `NEXTGEMS_RUNS`, in `UNITS`. The `rsut` of
+IFS is the net downward radiation, see `IFS_VARIABLES`.
 """
-function load(source)
-    path = joinpath(DATA_DIR, source.file)
-    description = "$(source.name) in $path"
-    var = read_monthly(path, source.name, source.dates)
-    ClimaAnalysis.transform_dates!(var, Dates.firstdayofmonth)
-    any(x -> ismissing(x) || isnan(x), var.data) && error("$description has missing values")
-
-    units = ClimaAnalysis.units(var)
-    if !isnothing(source.units)
-        file_units, actual_units = source.units
-        units == file_units ||
-            error("Expected units \"$file_units\" for $description, got \"$units\"")
-        units = actual_units
-    end
-    haskey(CONVERSIONS, units) || error("No conversion from \"$units\" for $description")
-    rmse_units, factor = CONVERSIONS[units]
-
-    var = ClimaAnalysis.remake(var; data = Float64.(var.data) .* source.scale .* factor)
-    ClimaAnalysis.set_units!(var, rmse_units)
-    return var
+function load_nextgems(run, variable)
+    path = joinpath(DATA_DIR, "nextGEMS_c3", run.file)
+    (; name, units, factor) = run.variables[variable]
+    var = read_monthly(path, name, units, run.months; run.file_months)
+    return ClimaAnalysis.convert_units(
+        var,
+        UNITS[variable];
+        conversion_function = x -> factor * x,
+    )
 end
 
 """
-    read_monthly(path, name, dates)
+    load_observations()
 
-Read the variable `name` of the file `path`. If `dates` is not `nothing`, it
-replaces the time axis of the file.
+Return a dictionary from the name of each observed variable to its monthly data in
+`OBS_MONTHS`.
 """
-function read_monthly(path, name, dates)
-    isnothing(dates) && return ClimaAnalysis.OutputVar(path, name)
-    # ClimaAnalysis cannot read a file whose time axis NCDatasets cannot decode
-    return NCDatasets.NCDataset(path) do ds
-        length(dates) == ds.dim["time"] || error(
-            "Expected $(length(dates)) months for $name in $path, found $(ds.dim["time"])",
-        )
-        times = (dates .- first(dates)) ./ Dates.Second(1)
-        dim_names = NCDatasets.dimnames(ds[name])
-        dims = ClimaAnalysis.Var.OrderedDict(
-            dim => dim == "time" ? times : Array(ds[dim]) for dim in dim_names
-        )
-        dim_attribs = Dict(
-            dim => Dict("units" => dim == "time" ? "s" : ds[dim].attrib["units"]) for
-            dim in dim_names
-        )
-        attribs = Dict(
-            "short_name" => name,
-            "units" => ds[name].attrib["units"],
-            "start_date" => string(first(dates)),
-        )
-        ClimaAnalysis.OutputVar(attribs, dims, dim_attribs, Array(ds[name]))
-    end
+function load_observations()
+    rsdt = read_monthly(CERES_FILE, "solar_mon", "W m-2", OBS_MONTHS)
+    rsut = read_monthly(CERES_FILE, "toa_sw_all_mon", "W m-2", OBS_MONTHS)
+    return Dict(
+        "pr" => read_monthly(GPCP_FILE, "precip", "mm/day", OBS_MONTHS),
+        "rlut" => read_monthly(CERES_FILE, "toa_lw_all_mon", "W m-2", OBS_MONTHS),
+        "rsut" => rsut,
+        # Net downward: incoming minus outgoing
+        "rsnt" => rsdt - rsut,
+    )
 end
