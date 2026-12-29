@@ -1,0 +1,7 @@
+[land_topography_statistics]
+git-tree-sha1 = "55f3d3101b21e7392d7e3bf1a7b1924b2d1e6c75"
+lazy = true
+
+    [[land_topography_statistics.download]]
+    sha256 = "e5d9b35af9dbd2a2ff7737995f77fef6cffa0754fff94732649647d4124501b2"
+    url = "https://caltech.box.com/shared/static/pr8zr9xro2h0c2gbw223ize9o3wxzwrq.gz"

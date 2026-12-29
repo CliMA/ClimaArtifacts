@@ -104,6 +104,7 @@ S. Gupta et al 2022, 2024](https://github.com/CliMA/ClimaArtifacts/tree/main/soi
 - [CERES radiative fluxes data](https://github.com/CliMA/ClimaArtifacts/tree/main/radiation_obs)
 - [RMSE for CMIP models](https://github.com/CliMA/ClimaArtifacts/tree/main/cmip_model_rmse)
 - [Earth orography at 30 and 60 arc-second resolutions](https:////github.com/CliMA/ClimaArtifacts/tree/main/earth_orography)
+- [Land elevation mean, variance, and land fraction at 5 arcminutes](https://github.com/CliMA/ClimaArtifacts/tree/main/land_topography_statistics)
 - [Monthly Mean CO2 from Mauna Loa](https://github.com/CliMA/ClimaArtifacts/tree/main/co2_dataset)
 - [Land-sea mask](https://github.com/CliMA/ClimaArtifacts/tree/main/landsea_mask)
 - [IMERG Land-Sea Mask](https://github.com/CliMA/ClimaArtifacts/tree/main/imerg_landsea_mask)
